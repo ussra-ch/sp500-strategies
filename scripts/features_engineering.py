@@ -156,5 +156,29 @@ all_stocks["future_return"] = (
 all_stocks["target"] = (
     all_stocks["future_return"] > 0
 ).astype("Int8")
+all_stocks["bollinger_position"] = (
+    (all_stocks["close"] - all_stocks["bollinger_lower"])
+    / (all_stocks["bollinger_upper"] - all_stocks["bollinger_lower"])
+)
+
+all_stocks["bollinger_width"] = (
+    (all_stocks["bollinger_upper"] - all_stocks["bollinger_lower"])
+    / all_stocks["bollinger_middle"]
+)
 
 all_stocks["target"] = all_stocks["target"].where(all_stocks["future_return"].notna()) # Keep rows without a future return marked as missing
+# Normalized Bollinger features required by ml_utils.py
+band_width = all_stocks["bollinger_upper"] - all_stocks["bollinger_lower"]
+
+all_stocks["bollinger_position"] = ((all_stocks["close"] - all_stocks["bollinger_lower"]) / band_width)
+all_stocks["bollinger_width"] = (band_width / all_stocks["bollinger_middle"])
+
+# Date when the prediction target finishes
+date_by_ticker = all_stocks.index.to_series().groupby(level="ticker")
+all_stocks["target_end_date"] = date_by_ticker.shift(-2)
+
+# Keep only rows with a complete future target
+all_stocks = all_stocks.dropna(subset=["future_return", "target_end_date"])
+
+all_stocks = all_stocks.reset_index()
+all_stocks.to_csv("../data/features.csv", index=False)
